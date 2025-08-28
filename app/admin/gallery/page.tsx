@@ -37,28 +37,8 @@ export default function AdminGalleryPage() {
   const router = useRouter()
 
   useEffect(() => {
-    checkAuth()
     loadImages()
   }, [])
-
-  const checkAuth = async () => {
-    const supabase = createClient()
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
-    if (!user) {
-      router.push("/auth/login")
-      return
-    }
-
-    const { data: adminData } = await supabase.from("admin_users").select("id").eq("id", user.id).single()
-
-    if (!adminData) {
-      router.push("/")
-      return
-    }
-  }
 
   const loadImages = async () => {
     try {
@@ -84,13 +64,9 @@ export default function AdminGalleryPage() {
     setIsUploading(true)
     try {
       const supabase = createClient()
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
 
       let imageUrl = uploadForm.imageUrl
 
-      // If file is selected, upload to Supabase Storage
       if (uploadForm.file) {
         const fileExt = uploadForm.file.name.split(".").pop()
         const fileName = `${Date.now()}.${fileExt}`
@@ -108,18 +84,16 @@ export default function AdminGalleryPage() {
         imageUrl = publicUrl
       }
 
-      // Insert image record
       const { error } = await supabase.from("gallery_images").insert({
         title: uploadForm.title,
         description: uploadForm.description || null,
         image_url: imageUrl,
         category: uploadForm.category,
-        uploaded_by: user?.email || null,
+        uploaded_by: "Anonymous",
       })
 
       if (error) throw error
 
-      // Reset form and reload images
       setUploadForm({
         title: "",
         description: "",
@@ -142,12 +116,10 @@ export default function AdminGalleryPage() {
     try {
       const supabase = createClient()
 
-      // Delete from database
       const { error } = await supabase.from("gallery_images").delete().eq("id", id)
 
       if (error) throw error
 
-      // Try to delete from storage if it's a Supabase storage URL
       if (imageUrl.includes("supabase")) {
         const fileName = imageUrl.split("/").pop()
         if (fileName) {
@@ -166,29 +138,29 @@ export default function AdminGalleryPage() {
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 p-6">
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
-          <h1 className="text-3xl font-bold text-orange-400">Управление на галерията</h1>
-          <Button variant="outline" onClick={() => router.push("/admin")}>
-            ← Обратно към админ панела
+          <h1 className="text-3xl font-bold text-orange-400">Качи снимки в галерията</h1>
+          <Button variant="outline" onClick={() => router.push("/")}>
+            ← Обратно към началото
           </Button>
         </div>
 
-        {/* Upload Form */}
         <Card className="bg-black/40 backdrop-blur-sm border-purple-500/20">
           <CardHeader>
-            <CardTitle className="text-orange-400">Качи нова снимка</CardTitle>
+            <CardTitle className="text-orange-400">Качи нова снимка със статийка</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleFileUpload} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="title" className="text-orange-400">
-                    Заглавие
+                    Заглавие на статийката *
                   </Label>
                   <Input
                     id="title"
                     value={uploadForm.title}
                     onChange={(e) => setUploadForm({ ...uploadForm, title: e.target.value })}
                     className="bg-black/20 border-purple-500/30 text-white"
+                    placeholder="Например: Епичен raid в Molten Core"
                     required
                   />
                 </div>
@@ -215,20 +187,22 @@ export default function AdminGalleryPage() {
 
               <div>
                 <Label htmlFor="description" className="text-orange-400">
-                  Описание
+                  Описание на статийката
                 </Label>
                 <Textarea
                   id="description"
                   value={uploadForm.description}
                   onChange={(e) => setUploadForm({ ...uploadForm, description: e.target.value })}
                   className="bg-black/20 border-purple-500/30 text-white"
+                  placeholder="Разкажи историята зад снимката..."
+                  rows={4}
                 />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="file" className="text-orange-400">
-                    Файл
+                    Избери файл от компютъра
                   </Label>
                   <Input
                     id="file"
@@ -258,16 +232,15 @@ export default function AdminGalleryPage() {
                 disabled={isUploading}
                 className="bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700"
               >
-                {isUploading ? "Качване..." : "Качи снимка"}
+                {isUploading ? "Качване..." : "Качи снимка със статийка"}
               </Button>
             </form>
           </CardContent>
         </Card>
 
-        {/* Images List */}
         <Card className="bg-black/40 backdrop-blur-sm border-purple-500/20">
           <CardHeader>
-            <CardTitle className="text-orange-400">Качени снимки ({images.length})</CardTitle>
+            <CardTitle className="text-orange-400">Качени снимки и статийки ({images.length})</CardTitle>
           </CardHeader>
           <CardContent>
             {isLoading ? (
@@ -293,6 +266,9 @@ export default function AdminGalleryPage() {
                     </div>
                     <CardContent className="p-3">
                       <h4 className="font-semibold text-white text-sm">{image.title}</h4>
+                      {image.description && (
+                        <p className="text-xs text-gray-300 mt-1 line-clamp-2">{image.description}</p>
+                      )}
                       <p className="text-xs text-gray-400 mt-1">{image.category}</p>
                       <p className="text-xs text-gray-500 mt-1">
                         {new Date(image.created_at).toLocaleDateString("bg-BG")}
