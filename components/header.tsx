@@ -13,8 +13,8 @@ export function Header() {
       <div className="container mx-auto px-4 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <div className="w-10 h-10 bg-gradient-to-br from-primary to-accent rounded-full flex items-center justify-center shadow-lg shadow-primary/30">
-              <span className="text-primary-foreground font-bold text-lg">GP</span>
+            <div className="w-10 h-10 rounded-full flex items-center justify-center shadow-lg shadow-primary/30 overflow-hidden">
+              <img src="/guild-logo-new.png" alt="The Great Preslav Logo" className="w-full h-full object-cover" />
             </div>
             <h1 className="text-xl font-bold text-foreground font-serif">The Great Preslav</h1>
           </div>
@@ -33,9 +33,6 @@ export function Header() {
             >
               Апликация
             </Link>
-            <Button variant="default" size="sm">
-              Присъедини се
-            </Button>
           </nav>
 
           {/* Mobile Menu Button */}
@@ -60,9 +57,6 @@ export function Header() {
               >
                 Апликация
               </Link>
-              <Button variant="default" size="sm" className="w-fit">
-                Присъедини се
-              </Button>
             </div>
           </nav>
         )}

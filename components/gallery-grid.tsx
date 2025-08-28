@@ -1,78 +1,22 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { ImageModal } from "@/components/image-modal"
 import { Upload } from "lucide-react"
+import { createClient } from "@/lib/supabase/client"
 
 interface GalleryImage {
   id: string
-  src: string
   title: string
-  description: string
-  category: "raid" | "pvp" | "guild-event" | "screenshot"
-  date: string
-  uploadedBy: string
+  description: string | null
+  image_url: string
+  category: string
+  created_at: string
+  uploaded_by: string | null
 }
-
-const mockImages: GalleryImage[] = [
-  {
-    id: "1",
-    src: "/epic-raid-boss-fight-in-world-of-warcraft-dungeon.png",
-    title: "Mythic Fyrakk Kill",
-    description: "Първото ни убийство на Fyrakk в Mythic difficulty!",
-    category: "raid",
-    date: "2024-01-15",
-    uploadedBy: "GuildMaster",
-  },
-  {
-    id: "2",
-    src: "/world-of-warcraft-guild-group-photo-in-stormwind.png",
-    title: "Guild Meeting в Stormwind",
-    description: "Месечната ни среща пред Cathedral of Light",
-    category: "guild-event",
-    date: "2024-01-10",
-    uploadedBy: "Healer123",
-  },
-  {
-    id: "3",
-    src: "/epic-pvp-battleground-victory-in-world-of-warcraft.png",
-    title: "Epic Battleground Win",
-    description: "Победа в Alterac Valley след 2 часа битка!",
-    category: "pvp",
-    date: "2024-01-08",
-    uploadedBy: "PvPWarrior",
-  },
-  {
-    id: "4",
-    src: "/beautiful-world-of-warcraft-landscape-screenshot.png",
-    title: "Залез в Nagrand",
-    description: "Красива гледка от нашето пътешествие",
-    category: "screenshot",
-    date: "2024-01-05",
-    uploadedBy: "Explorer99",
-  },
-  {
-    id: "5",
-    src: "/world-of-warcraft-mythic-plus-dungeon-completion.png",
-    title: "Mythic+ 20 Timed",
-    description: "Първият ни +20 key за сезона!",
-    category: "raid",
-    date: "2024-01-03",
-    uploadedBy: "TankMaster",
-  },
-  {
-    id: "6",
-    src: "/world-of-warcraft-guild-achievement-celebration.png",
-    title: "Guild Achievement",
-    description: "Празнуване на нашето 100-то guild achievement",
-    category: "guild-event",
-    date: "2024-01-01",
-    uploadedBy: "AchievementHunter",
-  },
-]
 
 const categoryLabels = {
   raid: "Raid",
@@ -89,12 +33,60 @@ const categoryColors = {
 }
 
 export function GalleryGrid() {
+  const [images, setImages] = useState<GalleryImage[]>([])
   const [selectedImage, setSelectedImage] = useState<GalleryImage | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<string>("all")
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isAdmin, setIsAdmin] = useState(false)
 
-  const filteredImages =
-    selectedCategory === "all" ? mockImages : mockImages.filter((img) => img.category === selectedCategory)
+  useEffect(() => {
+    loadImages()
+    checkAdminStatus()
+  }, [])
+
+  const loadImages = async () => {
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("gallery_images")
+        .select("*")
+        .order("created_at", { ascending: false })
+
+      if (error) throw error
+      setImages(data || [])
+    } catch (error) {
+      console.error("Error loading images:", error)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const checkAdminStatus = async () => {
+    try {
+      const supabase = createClient()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (user) {
+        const { data } = await supabase.from("admin_users").select("id").eq("id", user.id).single()
+
+        setIsAdmin(!!data)
+      }
+    } catch (error) {
+      console.error("Error checking admin status:", error)
+    }
+  }
+
+  const filteredImages = selectedCategory === "all" ? images : images.filter((img) => img.category === selectedCategory)
+
+  if (isLoading) {
+    return (
+      <div className="flex justify-center items-center py-12">
+        <div className="text-orange-400">Зареждане на снимки...</div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -120,15 +112,17 @@ export function GalleryGrid() {
           ))}
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => setIsUploadModalOpen(true)}
-          className="flex items-center gap-2"
-        >
-          <Upload className="h-4 w-4" />
-          Качи снимка
-        </Button>
+        {isAdmin && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => (window.location.href = "/admin")}
+            className="flex items-center gap-2"
+          >
+            <Upload className="h-4 w-4" />
+            Админ панел
+          </Button>
+        )}
       </div>
 
       {/* Image Grid */}
@@ -141,22 +135,24 @@ export function GalleryGrid() {
           >
             <div className="relative overflow-hidden">
               <img
-                src={image.src || "/placeholder.svg"}
+                src={image.image_url || "/placeholder.svg"}
                 alt={image.title}
                 className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300"
               />
               <div className="absolute top-2 right-2">
-                <Badge className={categoryColors[image.category]}>{categoryLabels[image.category]}</Badge>
+                <Badge className={categoryColors[image.category as keyof typeof categoryColors] || "bg-secondary"}>
+                  {categoryLabels[image.category as keyof typeof categoryLabels] || image.category}
+                </Badge>
               </div>
             </div>
             <CardContent className="p-4">
               <h3 className="font-semibold text-foreground mb-2 group-hover:text-primary transition-colors">
                 {image.title}
               </h3>
-              <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{image.description}</p>
+              <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{image.description || "Няма описание"}</p>
               <div className="flex justify-between items-center text-xs text-muted-foreground">
-                <span>От: {image.uploadedBy}</span>
-                <span>{new Date(image.date).toLocaleDateString("bg-BG")}</span>
+                <span>От: {image.uploaded_by || "Неизвестен"}</span>
+                <span>{new Date(image.created_at).toLocaleDateString("bg-BG")}</span>
               </div>
             </CardContent>
           </Card>
@@ -171,22 +167,16 @@ export function GalleryGrid() {
 
       {/* Image Modal */}
       {selectedImage && (
-        <ImageModal image={selectedImage} isOpen={!!selectedImage} onClose={() => setSelectedImage(null)} />
-      )}
-
-      {/* Upload Modal Placeholder */}
-      {isUploadModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <Card className="w-full max-w-md">
-            <CardContent className="p-6">
-              <h3 className="text-lg font-semibold mb-4">Качване на снимка</h3>
-              <p className="text-muted-foreground mb-4">Функционалността за качване ще бъде добавена в админ панела.</p>
-              <Button variant="outline" onClick={() => setIsUploadModalOpen(false)} className="w-full">
-                Затвори
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
+        <ImageModal
+          image={{
+            ...selectedImage,
+            src: selectedImage.image_url,
+            date: selectedImage.created_at,
+            uploadedBy: selectedImage.uploaded_by || "Неизвестен",
+          }}
+          isOpen={!!selectedImage}
+          onClose={() => setSelectedImage(null)}
+        />
       )}
     </div>
   )
