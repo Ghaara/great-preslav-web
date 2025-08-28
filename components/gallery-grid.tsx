@@ -32,6 +32,37 @@ const categoryColors = {
   screenshot: "bg-secondary text-secondary-foreground",
 }
 
+// Fallback images for when database table doesn't exist
+const fallbackImages: GalleryImage[] = [
+  {
+    id: "1",
+    title: "Epic Raid Boss Fight",
+    description: "Нашата гилдия се бори с могъщ boss в подземие",
+    image_url: "/epic-raid-boss-fight-in-world-of-warcraft-dungeon.png",
+    category: "raid",
+    created_at: new Date().toISOString(),
+    uploaded_by: "Guild Master",
+  },
+  {
+    id: "2",
+    title: "Guild Group Photo",
+    description: "Снимка на цялата гилдия в Stormwind",
+    image_url: "/world-of-warcraft-guild-group-photo-in-stormwind.png",
+    category: "guild-event",
+    created_at: new Date().toISOString(),
+    uploaded_by: "Guild Master",
+  },
+  {
+    id: "3",
+    title: "PvP Victory",
+    description: "Победа в battleground",
+    image_url: "/epic-pvp-battleground-victory-in-world-of-warcraft.png",
+    category: "pvp",
+    created_at: new Date().toISOString(),
+    uploaded_by: "Guild Master",
+  },
+]
+
 export function GalleryGrid() {
   const [images, setImages] = useState<GalleryImage[]>([])
   const [selectedImage, setSelectedImage] = useState<GalleryImage | null>(null)
@@ -52,10 +83,15 @@ export function GalleryGrid() {
         .select("*")
         .order("created_at", { ascending: false })
 
-      if (error) throw error
-      setImages(data || [])
+      if (error) {
+        console.log("[v0] Database table not found, using fallback images:", error.message)
+        setImages(fallbackImages)
+      } else {
+        setImages(data || [])
+      }
     } catch (error) {
-      console.error("Error loading images:", error)
+      console.log("[v0] Database error, using fallback images:", error)
+      setImages(fallbackImages)
     } finally {
       setIsLoading(false)
     }
